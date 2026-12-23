@@ -5,10 +5,14 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.browser.BrowserViewModel
 import com.example.browser.UrlUtils
+import com.example.browser.WebViewAction
 import com.example.data.AppDatabase
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -129,5 +133,93 @@ class TwoTabAndSessionUnitTest {
         val searchUrl = UrlUtils.parseInputToUrl("lofi beats")
         assertTrue("Expected search URL to contain 'lofi', got: $searchUrl", searchUrl.contains("lofi"))
         assertTrue("Expected search URL to start with https://, got: $searchUrl", searchUrl.startsWith("https://"))
+    }
+
+    @Test
+    fun closeTabAndBlankCreateNewTab_emitStopLoadingAndAboutBlank() {
+        val tab1Id = viewModel.currentTabs.value[0].id
+        val tab2Id = viewModel.currentTabs.value[1].id
+
+        val actions = mutableListOf<WebViewAction>()
+        val collectJob = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined).launch(
+            start = CoroutineStart.UNDISPATCHED
+        ) {
+            viewModel.webViewActionEvent.collect { actions.add(it) }
+        }
+
+        try {
+            viewModel.selectTabByIndex(0)
+            viewModel.navigateTo("https://youtube.com")
+            awaitCondition {
+                actions.any { it is WebViewAction.LoadUrl && it.url == "https://youtube.com" && it.targetTabId == tab1Id }
+            }
+
+            actions.clear()
+            viewModel.closeTab(tab1Id)
+            awaitCondition {
+                actions.any { it is WebViewAction.StopLoading && it.targetTabId == tab1Id } &&
+                    actions.any { it is WebViewAction.LoadUrl && it.url == "about:blank" && it.targetTabId == tab1Id }
+            }
+
+            // Now createNewTab(url = "") while Tab 1 is active -> reuses Tab 2 and resets WebView to about:blank
+            actions.clear()
+            viewModel.selectTabByIndex(0)
+            viewModel.createNewTab(url = "")
+            awaitCondition {
+                actions.any { it is WebViewAction.StopLoading && it.targetTabId == tab2Id } &&
+                    actions.any { it is WebViewAction.LoadUrl && it.url == "about:blank" && it.targetTabId == tab2Id }
+            }
+        } finally {
+            collectJob.cancel()
+        }
+    }
+
+    @Test
+    fun openLinkInNewTab_reopenLastClosedTab_andColdStartNavigateTo_neverExceedTwoTabs() {
+        val tab1Id = viewModel.currentTabs.value[0].id
+        val tab2Id = viewModel.currentTabs.value[1].id
+        val originalIds = setOf(tab1Id, tab2Id)
+
+        // Mark Tab 2 with stale navigation state before reusing it
+        viewModel.selectTabByIndex(1)
+        viewModel.onNavigationStateChanged(tab2Id, canGoBack = true, canGoForward = true)
+        assertTrue(viewModel.activeTabState.value?.canGoBack == true)
+
+        // Switch back to Tab 1 and open link in "new" tab -> reuses Tab 2 and clears stale nav state
+        viewModel.selectTabByIndex(0)
+        viewModel.openLinkInNewTab("https://dailymotion.com", openInBackground = false, isPrivate = false)
+        awaitCondition {
+            viewModel.activeTabState.value?.id == tab2Id &&
+                viewModel.activeTabState.value?.url == "https://dailymotion.com"
+        }
+
+        assertEquals(2, viewModel.currentTabs.value.size)
+        assertEquals(originalIds, viewModel.currentTabs.value.map { it.id }.toSet())
+        assertFalse(viewModel.activeTabState.value?.canGoBack ?: true)
+        assertFalse(viewModel.activeTabState.value?.canGoForward ?: true)
+
+        // Close Tab 2, then reopenLastClosedTab -> reuses a slot without adding a 3rd tab
+        viewModel.closeTab(tab2Id)
+        awaitCondition {
+            viewModel.currentTabs.value.first { it.id == tab2Id }.url == ""
+        }
+        viewModel.selectTabByIndex(0)
+        viewModel.reopenLastClosedTab()
+        awaitCondition {
+            viewModel.activeTabState.value?.url == "https://dailymotion.com"
+        }
+
+        assertEquals(2, viewModel.currentTabs.value.size)
+        assertEquals(originalIds, viewModel.currentTabs.value.map { it.id }.toSet())
+
+        // Cold-start navigateTo before init finishes -> still converges to 2 tabs with deterministic slot IDs
+        val coldVm = BrowserViewModel(application)
+        coldVm.navigateTo("https://youtube.com")
+        awaitCondition {
+            coldVm.currentTabs.value.size == 2 &&
+                coldVm.currentTabs.value.any { it.url == "https://youtube.com" }
+        }
+        assertEquals(2, coldVm.currentTabs.value.size)
+        assertEquals(originalIds, coldVm.currentTabs.value.map { it.id }.toSet())
     }
 }
