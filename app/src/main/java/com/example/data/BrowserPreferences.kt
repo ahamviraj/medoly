@@ -163,7 +163,7 @@ class BrowserPreferences(context: Context) {
     }
 
     fun isBlockThirdPartyCookies(): Boolean {
-        return prefs.getBoolean(KEY_BLOCK_COOKIES, true)
+        return prefs.getBoolean(KEY_BLOCK_COOKIES, false)
     }
 
     fun setBlockThirdPartyCookies(enabled: Boolean) {

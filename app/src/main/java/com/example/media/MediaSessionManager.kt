@@ -75,6 +75,18 @@ object MediaSessionManager {
         webViewRegistry.remove(tabId)
     }
 
+    fun pauseTabWebView(tabId: String) {
+        val webView = webViewRegistry[tabId]?.get() ?: return
+        webView.post {
+            try {
+                webView.evaluateJavascript(
+                    "if (typeof window.__feather_media_pause === 'function') { window.__feather_media_pause(); } else { document.querySelectorAll('video, audio').forEach(function(m) { m.pause(); }); }",
+                    null
+                )
+            } catch (_: Throwable) { }
+        }
+    }
+
     fun updateMetadata(
         context: Context,
         tabId: String,
@@ -84,6 +96,12 @@ object MediaSessionManager {
         artworkUrl: String = "",
         durationMs: Long = 0L
     ) {
+        if (_activeMediaTabId.value != null &&
+            _activeMediaTabId.value != tabId &&
+            (_playbackState.value == BrowserPlaybackState.PLAYING || _playbackState.value == BrowserPlaybackState.BUFFERING)
+        ) {
+            return
+        }
         val cleanTitle = title.trim().ifBlank { "Playing Audio" }
         val cleanArtist = artist.trim().ifBlank { "Medoly" }
         val current = _currentMetadata.value
@@ -130,6 +148,10 @@ object MediaSessionManager {
         val isCurrentlyActive = _playbackState.value == BrowserPlaybackState.PLAYING || _playbackState.value == BrowserPlaybackState.BUFFERING
         val isNewActive = state == BrowserPlaybackState.PLAYING || state == BrowserPlaybackState.BUFFERING
 
+        if (!isNewActive && _activeMediaTabId.value != null && _activeMediaTabId.value != tabId) {
+            return
+        }
+
         if (!isNewActive && !isCurrentlyActive && !isServiceActive) {
             return
         }
@@ -138,13 +160,7 @@ object MediaSessionManager {
             val prevTabId = _activeMediaTabId.value
             if (prevTabId != null && prevTabId != tabId) {
                 // Another tab has started playing media! Pause the previous tab so sound sources don't overlap
-                val prevWebView = webViewRegistry[prevTabId]?.get()
-                prevWebView?.post {
-                    prevWebView.evaluateJavascript(
-                        "if (typeof window.__feather_media_pause === 'function') { window.__feather_media_pause(); }",
-                        null
-                    )
-                }
+                pauseTabWebView(prevTabId)
             }
         }
 

@@ -19,7 +19,7 @@ data class BrowserProfile(
     @ColumnInfo(defaultValue = "1")
     val adBlockEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "1")
-    val blockThirdPartyCookies: Boolean = true,
+    val blockThirdPartyCookies: Boolean = false,
     @ColumnInfo(defaultValue = "1")
     val backgroundPlayEnabled: Boolean = true,
     // Per-profile isolation & anti-fingerprinting extensions (schema v6)

@@ -139,4 +139,40 @@ class MinimalTopBarRobolectricTest {
         composeTestRule.onNodeWithContentDescription("Stop").performClick()
         assertTrue(stopCalled)
     }
+
+    @Test
+    fun `preserves focused input when currentUrl changes and normalizes about blank`() {
+        val urlState = androidx.compose.runtime.mutableStateOf("about:blank")
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(
+                        id = "tab-1",
+                        profileId = "default",
+                        url = urlState.value
+                    ),
+                    activeMediaTabId = null,
+                    onSelectTab = {},
+                    onNavigate = {},
+                    onReload = {},
+                    onStop = {}
+                )
+            }
+        }
+
+        // about:blank is normalized to empty string so placeholder is shown
+        composeTestRule.onNodeWithText("Search or enter URL").assertIsDisplayed()
+
+        // Focus address bar and type a query
+        composeTestRule.onNodeWithTag("address_input").performClick()
+        composeTestRule.onNodeWithTag("address_input").performTextReplacement("lofi hip hop")
+
+        // Background URL update while focused must not clobber the user's typing
+        urlState.value = "https://example.com/redirect"
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("lofi hip hop").assertIsDisplayed()
+    }
 }

@@ -222,4 +222,60 @@ class TwoTabAndSessionUnitTest {
         assertEquals(2, coldVm.currentTabs.value.size)
         assertEquals(originalIds, coldVm.currentTabs.value.map { it.id }.toSet())
     }
+
+    @Test
+    fun closeTab_and_createNewTab_stopActiveMediaPlaybackImmediately() {
+        val tab1Id = viewModel.currentTabs.value[0].id
+        val tab2Id = viewModel.currentTabs.value[1].id
+
+        try {
+            viewModel.selectTabByIndex(0)
+            com.example.media.MediaSessionManager.updatePlaybackState(
+                application,
+                tab1Id,
+                com.example.media.BrowserPlaybackState.PLAYING
+            )
+            com.example.media.MediaSessionManager.updateMetadata(
+                application,
+                tab1Id,
+                "Playing Video",
+                "Channel"
+            )
+            assertEquals(tab1Id, com.example.media.MediaSessionManager.activeMediaTabId.value)
+
+            // Closing the playing tab must immediately stop playback rather than leaving it PLAYING
+            viewModel.closeTab(tab1Id)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(null, com.example.media.MediaSessionManager.activeMediaTabId.value)
+            assertEquals(
+                com.example.media.BrowserPlaybackState.IDLE,
+                com.example.media.MediaSessionManager.playbackState.value
+            )
+
+            // Reusing a playing inactive tab via createNewTab must also stop its playback
+            com.example.media.MediaSessionManager.updatePlaybackState(
+                application,
+                tab2Id,
+                com.example.media.BrowserPlaybackState.PLAYING
+            )
+            com.example.media.MediaSessionManager.updateMetadata(
+                application,
+                tab2Id,
+                "Tab 2 Video",
+                "Channel 2"
+            )
+            viewModel.selectTabByIndex(0)
+            viewModel.createNewTab(url = "https://example.com")
+            awaitCondition {
+                viewModel.activeTabState.value?.url == "https://example.com"
+            }
+            assertEquals(null, com.example.media.MediaSessionManager.activeMediaTabId.value)
+            assertEquals(
+                com.example.media.BrowserPlaybackState.IDLE,
+                com.example.media.MediaSessionManager.playbackState.value
+            )
+        } finally {
+            com.example.media.MediaSessionManager.stopPlayback(application)
+        }
+    }
 }

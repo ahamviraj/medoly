@@ -493,4 +493,38 @@ class MediaPlaybackUnitTest {
         assertTrue(darkScript.contains("yt-theme', 'dark'"))
         assertTrue(darkScript.contains("setAttribute('dark', '')"))
     }
+
+    @Test
+    fun mediaSessionManager_ignoresStalePauseAndMetadataFromInactiveTab() {
+        val tab1 = "tab_1"
+        val tab2 = "tab_2"
+
+        MediaSessionManager.updatePlaybackState(context, tab1, BrowserPlaybackState.PLAYING)
+        MediaSessionManager.updateMetadata(context, tab1, "First Song", "Artist 1")
+
+        // Tab 2 takes over active playback
+        MediaSessionManager.updatePlaybackState(context, tab2, BrowserPlaybackState.PLAYING)
+        MediaSessionManager.updateMetadata(context, tab2, "Second Song", "Artist 2")
+
+        // Delayed pause/ended/metadata events from Tab 1 must not hijack Tab 2's active session
+        MediaSessionManager.updatePlaybackState(context, tab1, BrowserPlaybackState.PAUSED)
+        MediaSessionManager.updatePlaybackState(context, tab1, BrowserPlaybackState.ENDED)
+        MediaSessionManager.updateMetadata(context, tab1, "First Song", "Artist 1")
+
+        assertEquals(tab2, MediaSessionManager.activeMediaTabId.value)
+        assertEquals(BrowserPlaybackState.PLAYING, MediaSessionManager.playbackState.value)
+        assertEquals("Second Song", MediaSessionManager.currentMetadata.value?.title)
+        assertEquals("Artist 2", MediaSessionManager.currentMetadata.value?.artist)
+
+        MediaSessionManager.stopPlayback(context)
+    }
+
+    @Test
+    fun blockThirdPartyCookies_defaultsToFalseForCrossSiteLogins() {
+        val prefs = com.example.data.BrowserPreferences(context)
+        assertFalse(prefs.isBlockThirdPartyCookies())
+
+        val profile = com.example.data.model.BrowserProfile(id = "p_default", displayName = "Default")
+        assertFalse(profile.blockThirdPartyCookies)
+    }
 }

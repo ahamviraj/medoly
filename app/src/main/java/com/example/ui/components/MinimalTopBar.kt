@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,10 +60,17 @@ fun MinimalTopBar(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
-    val currentUrl = activeTab?.url.orEmpty()
+    val rawUrl = activeTab?.url.orEmpty()
+    val displayUrl = if (rawUrl == "about:blank") "" else rawUrl
     var isFocused by remember { mutableStateOf(false) }
-    var textFieldValue by remember(activeTab?.id, currentUrl) {
-        mutableStateOf(TextFieldValue(text = currentUrl))
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = displayUrl))
+    }
+
+    LaunchedEffect(activeTab?.id, displayUrl) {
+        if (!isFocused) {
+            textFieldValue = TextFieldValue(text = displayUrl)
+        }
     }
 
     val submit: () -> Unit = {

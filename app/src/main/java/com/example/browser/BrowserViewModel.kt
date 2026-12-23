@@ -902,7 +902,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         ContentBlocker.resetTabBlockCount(tabId)
         try {
             if (com.example.media.MediaSessionManager.activeMediaTabId.value == tabId) {
-                com.example.media.MediaSessionManager.onMediaEnded(context, tabId)
+                com.example.media.MediaSessionManager.pauseTabWebView(tabId)
+                com.example.media.MediaSessionManager.stopPlayback(context)
             }
         } catch (_: Throwable) { }
     }

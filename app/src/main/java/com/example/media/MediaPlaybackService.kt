@@ -309,26 +309,23 @@ class MediaPlaybackService : Service() {
                 stopProgressTicker()
                 MediaSessionManager.stopPlayback(this)
                 mediaSession?.setActive(false)
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                manager?.cancel(NOTIFICATION_ID)
-                stopSelf()
+                stopForegroundSafely()
                 return START_NOT_STICKY
             }
             ACTION_UPDATE_STATE -> {
                 if (pendingStop) {
                     // onCreate skipped foreground promotion because there was no active
                     // playback at that moment. Re-check now: if state arrived in between,
-                    // run the normal update path; otherwise shut down cleanly without ever
-                    // having posted a notification.
+                    // run the normal update path; otherwise promote briefly on Android O+
+                    // before stopping foreground/self so startForegroundService() contract is met.
                     val metadata = MediaSessionManager.currentMetadata.value
                     val ps = MediaSessionManager.playbackState.value
                     val active = metadata != null ||
                         ps == BrowserPlaybackState.PLAYING || ps == BrowserPlaybackState.BUFFERING
                     if (!active) {
-                        android.util.Log.i(TAG, "ACTION_UPDATE_STATE with no active playback -> stopping without posting notification")
+                        android.util.Log.i(TAG, "ACTION_UPDATE_STATE with no active playback -> stopping cleanly")
                         mediaSession?.setActive(false)
-                        stopSelf()
+                        stopForegroundSafely()
                         return START_NOT_STICKY
                     }
                     pendingStop = false
@@ -349,10 +346,7 @@ class MediaPlaybackService : Service() {
         if (metadata == null && !isPlaying) {
             stopProgressTicker()
             mediaSession?.setActive(false)
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            manager?.cancel(NOTIFICATION_ID)
-            stopSelf()
+            stopForegroundSafely()
             return
         }
         if (!isPlaying) stopProgressTicker()
@@ -682,6 +676,23 @@ class MediaPlaybackService : Service() {
         }
 
         return builder.build()
+    }
+
+    private fun stopForegroundSafely() {
+        if (pendingStop && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val minimalNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_media_notification)
+                .setContentTitle("Medoly")
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
+                .build()
+            promoteToForeground(minimalNotification)
+            pendingStop = false
+        }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        manager?.cancel(NOTIFICATION_ID)
+        stopSelf()
     }
 
     private fun promoteToForeground(notification: Notification) {
