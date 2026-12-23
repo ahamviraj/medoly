@@ -1,0 +1,142 @@
+package com.example
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
+import com.example.browser.ActiveTabState
+import com.example.data.model.BrowserTab
+import com.example.ui.components.MinimalTopBar
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class MinimalTopBarRobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val twoTabs = listOf(
+        BrowserTab(id = "tab-1", profileId = "default", url = "https://example.com", title = "Example"),
+        BrowserTab(id = "tab-2", profileId = "default", url = "https://music.youtube.com", title = "YT Music")
+    )
+
+    @Test
+    fun `renders tab 1, tab 2, address bar, and refresh button`() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(
+                        id = "tab-1",
+                        profileId = "default",
+                        url = "https://example.com",
+                        isLoading = false
+                    ),
+                    activeMediaTabId = null,
+                    onSelectTab = {},
+                    onNavigate = {},
+                    onReload = {},
+                    onStop = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("1").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2").assertIsDisplayed()
+        composeTestRule.onNodeWithText("https://example.com").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Refresh").assertIsDisplayed()
+    }
+
+    @Test
+    fun `clicking tab 2 invokes onSelectTab with index 1`() {
+        var selectedIndex = -1
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(id = "tab-1", profileId = "default", url = ""),
+                    activeMediaTabId = null,
+                    onSelectTab = { selectedIndex = it },
+                    onNavigate = {},
+                    onReload = {},
+                    onStop = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("2").performClick()
+        assertEquals(1, selectedIndex)
+    }
+
+    @Test
+    fun `entering url and triggering IME action invokes onNavigate`() {
+        var navigatedQuery = ""
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(id = "tab-1", profileId = "default", url = ""),
+                    activeMediaTabId = null,
+                    onSelectTab = {},
+                    onNavigate = { navigatedQuery = it },
+                    onReload = {},
+                    onStop = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("address_input").performTextReplacement("youtube.com")
+        composeTestRule.onNodeWithTag("address_input").performImeAction()
+        assertEquals("youtube.com", navigatedQuery)
+    }
+
+    @Test
+    fun `refresh and stop buttons invoke onReload and onStop based on isLoading`() {
+        var reloadCalled = false
+        var stopCalled = false
+        val isLoadingState = androidx.compose.runtime.mutableStateOf(false)
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(
+                        id = "tab-1",
+                        profileId = "default",
+                        url = "https://example.com",
+                        isLoading = isLoadingState.value,
+                        progress = if (isLoadingState.value) 40 else 0
+                    ),
+                    activeMediaTabId = null,
+                    onSelectTab = {},
+                    onNavigate = {},
+                    onReload = { reloadCalled = true },
+                    onStop = { stopCalled = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Refresh").performClick()
+        assertTrue(reloadCalled)
+
+        isLoadingState.value = true
+        composeTestRule.onNodeWithContentDescription("Stop").performClick()
+        assertTrue(stopCalled)
+    }
+}
