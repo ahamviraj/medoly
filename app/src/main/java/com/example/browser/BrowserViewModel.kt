@@ -198,22 +198,55 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         if (secureUrl.isBlank()) return
 
         viewModelScope.launch {
-            val tabId = UUID.randomUUID().toString()
             val targetProfileId = if (isPrivate) "private_session" else _currentProfileId.value
-            val newTab = BrowserTab(
-                id = tabId,
-                profileId = targetProfileId,
-                url = secureUrl,
-                title = secureUrl,
-                isPrivate = isPrivate
-            )
-            repository.saveTab(newTab)
+            val targetTab = if (!isPrivate) {
+                val existing = _normalTabs.value.ifEmpty {
+                    repository.getTabsForProfile(targetProfileId).first()
+                }.sortedBy { it.id }
+                if (existing.size >= 2) {
+                    val reusable = existing.firstOrNull { it.id != _activeTabId.value } ?: existing.first()
+                    reusable.copy(
+                        url = secureUrl,
+                        title = secureUrl,
+                        lastAccessedAt = System.currentTimeMillis(),
+                        isPrivate = false
+                    )
+                } else {
+                    BrowserTab(
+                        id = UUID.randomUUID().toString(),
+                        profileId = targetProfileId,
+                        url = secureUrl,
+                        title = secureUrl,
+                        isPrivate = false
+                    )
+                }
+            } else {
+                BrowserTab(
+                    id = UUID.randomUUID().toString(),
+                    profileId = targetProfileId,
+                    url = secureUrl,
+                    title = secureUrl,
+                    isPrivate = true
+                )
+            }
+            val tabId = targetTab.id
+            repository.saveTab(targetTab)
+            if (!isPrivate) {
+                _normalTabs.update { list ->
+                    if (list.any { it.id == tabId }) {
+                        list.map { if (it.id == tabId) targetTab else it }
+                    } else {
+                        list
+                    }
+                }
+            }
             if (httpsMode.value == HttpsMode.PREFER_HTTPS &&
                 cleanedUrl.startsWith("http://", ignoreCase = true) &&
                 secureUrl != cleanedUrl
             ) {
                 httpsFallbackUrls[tabId] = cleanedUrl
             }
+            _webViewActionEvent.emit(WebViewAction.LoadUrl(secureUrl, targetTabId = tabId))
             if (!openInBackground) {
                 if (isPrivate && !_isPrivateMode.value) {
                     _isPrivateMode.value = true
@@ -223,7 +256,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 // The tab Flow may not have emitted the just-inserted tab yet. Activate
                 // it directly so opening a link never shows a blank tab first.
                 activateTab(
-                    tab = newTab,
+                    tab = targetTab,
                     autoDismiss = true
                 )
             }
@@ -580,26 +613,114 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private var tabsJob: kotlinx.coroutines.Job? = null
+    private val tabSyncMutex = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Guarantees that the active non-private profile always maintains exactly 2 tabs
+     * (Tab 1 and Tab 2) in Room and in [currentTabs].
+     */
+    fun ensureTwoTabs() {
+        if (_isPrivateMode.value) {
+            _isPrivateMode.value = false
+        }
+        viewModelScope.launch {
+            ensureTwoTabsInDb(_currentProfileId.value)
+        }
+    }
+
+    private suspend fun ensureTwoTabsInDb(profileId: String): List<BrowserTab> {
+        tabSyncMutex.lock()
+        try {
+            val existing = repository.getTabsForProfile(profileId).first().sortedBy { it.id }
+            if (existing.size == 2) {
+                _normalTabs.value = existing
+                return existing
+            }
+            if (existing.size > 2) {
+                val kept = existing.take(2)
+                existing.drop(2).forEach { excess ->
+                    repository.deleteTab(excess.id)
+                }
+                _normalTabs.value = kept
+                return kept
+            }
+
+            val updated = existing.toMutableList()
+            val slot1Id = "${profileId}_tab_1"
+            val slot2Id = "${profileId}_tab_2"
+            if (updated.size < 2 && updated.none { it.id == slot1Id }) {
+                val tab1 = BrowserTab(
+                    id = slot1Id,
+                    profileId = profileId,
+                    url = "",
+                    title = "Tab 1",
+                    isPrivate = false
+                )
+                repository.saveTab(tab1)
+                updated.add(tab1)
+            }
+            if (updated.size < 2 && updated.none { it.id == slot2Id }) {
+                val tab2 = BrowserTab(
+                    id = slot2Id,
+                    profileId = profileId,
+                    url = "",
+                    title = "Tab 2",
+                    isPrivate = false
+                )
+                repository.saveTab(tab2)
+                updated.add(tab2)
+            }
+            while (updated.size < 2) {
+                val extra = BrowserTab(
+                    id = "${profileId}_tab_${updated.size + 1}_${UUID.randomUUID().toString().take(4)}",
+                    profileId = profileId,
+                    url = "",
+                    title = "Tab ${updated.size + 1}",
+                    isPrivate = false
+                )
+                repository.saveTab(extra)
+                updated.add(extra)
+            }
+            val result = updated.sortedBy { it.id }.take(2)
+            _normalTabs.value = result
+            return result
+        } finally {
+            tabSyncMutex.unlock()
+        }
+    }
 
     private fun loadTabsForProfile(profileId: String) {
         tabsJob?.cancel()
         tabsJob = viewModelScope.launch {
-            repository.getTabsForProfile(profileId).collect { tabs ->
-                _normalTabs.value = tabs
-                if (!_isPrivateMode.value) {
-                    if (tabs.isEmpty()) {
-                        _activeTabId.value = ""
-                        _activeTabState.value = null
-                    } else {
+            repository.getTabsForProfile(profileId).collect { rawTabs ->
+                val tabs = rawTabs.sortedBy { it.id }
+                if (tabs.size != 2) {
+                    val normalized = ensureTwoTabsInDb(profileId)
+                    if (!_isPrivateMode.value && normalized.isNotEmpty()) {
                         val currentTabId = _activeTabId.value
-                        val existingTab = tabs.find { it.id == currentTabId }
+                        val existingTab = normalized.find { it.id == currentTabId }
                         if (existingTab == null) {
-                            selectTab(tabs.first().id, autoDismiss = false)
+                            selectTab(normalized.first().id, autoDismiss = false)
                         } else {
                             val curState = _activeTabState.value
                             if (curState == null || curState.id != existingTab.id) {
                                 activateTab(existingTab, autoDismiss = false)
                             }
+                        }
+                    }
+                    return@collect
+                }
+
+                _normalTabs.value = tabs
+                if (!_isPrivateMode.value) {
+                    val currentTabId = _activeTabId.value
+                    val existingTab = tabs.find { it.id == currentTabId }
+                    if (existingTab == null) {
+                        selectTab(tabs.first().id, autoDismiss = false)
+                    } else {
+                        val curState = _activeTabState.value
+                        if (curState == null || curState.id != existingTab.id) {
+                            activateTab(existingTab, autoDismiss = false)
                         }
                     }
                 }
@@ -793,19 +914,50 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         autoDismiss: Boolean = true
     ) {
         viewModelScope.launch {
+            if (!isPrivate) {
+                val existing = ensureTwoTabsInDb(profileId)
+                val target = existing.firstOrNull { it.id != _activeTabId.value } ?: existing.first()
+                val updated = target.copy(
+                    url = url,
+                    title = if (url.isBlank()) "New Tab" else url,
+                    lastAccessedAt = System.currentTimeMillis(),
+                    isPrivate = false
+                )
+                repository.saveTab(updated)
+                _normalTabs.update { list ->
+                    list.map { if (it.id == updated.id) updated else it }
+                }
+                activateTab(updated, autoDismiss)
+                if (url.isNotBlank()) {
+                    _webViewActionEvent.emit(WebViewAction.LoadUrl(url, targetTabId = updated.id))
+                }
+                return@launch
+            }
+
             val tabId = UUID.randomUUID().toString()
             val newTab = BrowserTab(
                 id = tabId,
                 profileId = profileId,
                 url = url,
                 title = if (url.isBlank()) "New Tab" else url,
-                isPrivate = isPrivate
+                isPrivate = true
             )
             repository.saveTab(newTab)
             // Activate from the inserted value rather than waiting for Room's Flow
             // emission; this keeps the new-tab action visually immediate.
             activateTab(newTab, autoDismiss)
         }
+    }
+
+    /** Switches between Tab 1 (index 0) and Tab 2 (index 1), clamping out-of-range indices safely. */
+    fun selectTabByIndex(index: Int, autoDismiss: Boolean = true) {
+        val tabs = currentTabs.value
+        if (tabs.isEmpty()) {
+            ensureTwoTabs()
+            return
+        }
+        val safeIndex = index.coerceIn(0, tabs.lastIndex)
+        selectTab(tabs[safeIndex].id, autoDismiss = autoDismiss)
     }
 
     fun selectTab(tabId: String, autoDismiss: Boolean = true) {
@@ -875,7 +1027,6 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 }
                 pushClosedTabForUndo(liveTab)
             }
-            repository.deleteTab(tabId)
             navigationStates.remove(tabId)
             recordedHistoryUrls.remove(tabId)
             httpsFallbackUrls.remove(tabId)
@@ -886,6 +1037,27 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     com.example.media.MediaSessionManager.onMediaEnded(context, tabId)
                 }
             } catch (e: Throwable) { }
+
+            if (!_isPrivateMode.value && closedTab != null) {
+                val resetTitle = if (closedIndex == 0) "Tab 1" else if (closedIndex == 1) "Tab 2" else "New Tab"
+                val resetTab = closedTab.copy(
+                    url = "",
+                    title = resetTitle,
+                    faviconUrl = null,
+                    isDesktopMode = false,
+                    lastAccessedAt = System.currentTimeMillis()
+                )
+                repository.saveTab(resetTab)
+                _normalTabs.update { list ->
+                    list.map { if (it.id == tabId) resetTab else it }
+                }
+                if (_activeTabId.value == tabId) {
+                    activateTab(resetTab, autoDismiss = false)
+                }
+                return@launch
+            }
+
+            repository.deleteTab(tabId)
             val remaining = allTabs.filter { it.id != tabId }
             if (remaining.isNotEmpty()) {
                 if (_activeTabId.value == tabId) {
@@ -908,17 +1080,34 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             try {
                 com.example.media.MediaSessionManager.stopPlayback(context)
             } catch (e: Throwable) { }
-            val profileId = if (_isPrivateMode.value) "private_session" else _currentProfileId.value
-            repository.clearTabsForProfile(profileId, _isPrivateMode.value)
             navigationStates.clear()
             recordedHistoryUrls.clear()
             httpsFallbackUrls.clear()
             failedMainFrameUrls.clear()
             if (_isPrivateMode.value) {
+                val profileId = "private_session"
+                repository.clearTabsForProfile(profileId, true)
                 privacyManager.cleanPrivateSessionData()
+                _activeTabId.value = ""
+                _activeTabState.value = null
+            } else {
+                val profileId = _currentProfileId.value
+                val current = ensureTwoTabsInDb(profileId)
+                val resetTabs = current.mapIndexed { idx, tab ->
+                    tab.copy(
+                        url = "",
+                        title = "Tab ${idx + 1}",
+                        faviconUrl = null,
+                        isDesktopMode = false,
+                        lastAccessedAt = System.currentTimeMillis()
+                    )
+                }
+                resetTabs.forEach { repository.saveTab(it) }
+                _normalTabs.value = resetTabs
+                if (resetTabs.isNotEmpty()) {
+                    activateTab(resetTabs.first(), autoDismiss = false)
+                }
             }
-            _activeTabId.value = ""
-            _activeTabState.value = null
         }
     }
 

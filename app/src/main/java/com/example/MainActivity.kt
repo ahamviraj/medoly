@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -100,6 +101,24 @@ class MainActivity : ComponentActivity() {
             }
         } catch (e: Throwable) {
             // Safe fallback if display mode adjustment is restricted by system
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        flushCookiesSafely()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        flushCookiesSafely()
+    }
+
+    private fun flushCookiesSafely() {
+        try {
+            CookieManager.getInstance().flush()
+        } catch (_: Throwable) {
+            // Safe fallback if WebView CookieManager is unavailable
         }
     }
 
