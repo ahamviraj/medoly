@@ -54,14 +54,15 @@ class MinimalTopBarRobolectricTest {
             }
         }
 
+        composeTestRule.onNodeWithTag("tab_switcher").assertIsDisplayed()
         composeTestRule.onNodeWithText("1").assertIsDisplayed()
-        composeTestRule.onNodeWithText("2").assertIsDisplayed()
         composeTestRule.onNodeWithText("https://example.com").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Refresh").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("local_play_toggle").assertIsDisplayed()
     }
 
     @Test
-    fun `clicking tab 2 invokes onSelectTab with index 1`() {
+    fun `clicking tab switcher invokes onSelectTab with index 1`() {
         var selectedIndex = -1
         composeTestRule.setContent {
             MaterialTheme {
@@ -78,8 +79,31 @@ class MinimalTopBarRobolectricTest {
             }
         }
 
-        composeTestRule.onNodeWithText("2").performClick()
+        composeTestRule.onNodeWithTag("tab_switcher").performClick()
         assertEquals(1, selectedIndex)
+    }
+
+    @Test
+    fun `clicking local play toggle invokes onToggleLocalPlay`() {
+        var toggled = false
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(id = "tab-1", profileId = "default", url = ""),
+                    activeMediaTabId = null,
+                    onSelectTab = {},
+                    onNavigate = {},
+                    onReload = {},
+                    onStop = {},
+                    onToggleLocalPlay = { toggled = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("local_play_toggle").performClick()
+        assertTrue(toggled)
     }
 
     @Test

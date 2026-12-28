@@ -527,4 +527,12 @@ class MediaPlaybackUnitTest {
         val profile = com.example.data.model.BrowserProfile(id = "p_default", displayName = "Default")
         assertFalse(profile.blockThirdPartyCookies)
     }
+
+    @Test
+    fun backgroundPlayScript_includesYouTubeAfkContinueWatchingAutoClick() {
+        val script = FingerprintScriptGenerator.generateBackgroundPlayScript()
+        assertTrue(script.contains("autoResumeYouTubeAfkPrompt"))
+        assertTrue(script.contains("continue watching"))
+        assertTrue(script.contains("MutationObserver"))
+    }
 }

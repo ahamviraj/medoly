@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,6 +59,8 @@ fun MinimalTopBar(
     onNavigate: (String) -> Unit,
     onReload: () -> Unit,
     onStop: () -> Unit,
+    isLocalPlayMode: Boolean = false,
+    onToggleLocalPlay: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -96,54 +100,44 @@ fun MinimalTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Two compact tab pills (1, 2)
-                for (index in 0..1) {
-                    val tab = tabs.getOrNull(index)
-                    val isSelected = tab != null && tab.id == activeTabId
-                    val isPlayingMedia = tab != null &&
-                        !activeMediaTabId.isNullOrBlank() &&
-                        tab.id == activeMediaTabId
+                // One-click tab switcher (toggles between Tab 1 and Tab 2)
+                val currentIndex = tabs.indexOfFirst { it.id == activeTabId }.let { if (it in 0..1) it else 0 }
+                val nextIndex = if (currentIndex == 0) 1 else 0
+                val isAnyTabPlaying = !activeMediaTabId.isNullOrBlank() && tabs.any { it.id == activeMediaTabId }
 
-                    Surface(
-                        onClick = { onSelectTab(index) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        contentColor = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        border = if (isSelected) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                        } else {
-                            null
-                        },
-                        modifier = Modifier
-                            .height(34.dp)
-                            .widthIn(min = 34.dp)
-                            .testTag("tab_${index + 1}")
+                Surface(
+                    onClick = { onSelectTab(nextIndex) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .height(34.dp)
+                        .widthIn(min = 42.dp)
+                        .testTag("tab_switcher")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp)
-                        ) {
-                            Text(
-                                text = "${index + 1}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        Text(
+                            text = "${currentIndex + 1}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (isAnyTabPlaying) {
+                            Icon(
+                                imageVector = Icons.Default.MusicNote,
+                                contentDescription = "Playing audio",
+                                modifier = Modifier.size(13.dp)
                             )
-                            if (isPlayingMedia) {
-                                Icon(
-                                    imageVector = Icons.Default.MusicNote,
-                                    contentDescription = "Playing audio",
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapHoriz,
+                                contentDescription = "Switch tab",
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
                 }
@@ -211,12 +205,39 @@ fun MinimalTopBar(
                 val isLoading = activeTab?.isLoading == true
                 IconButton(
                     onClick = { if (isLoading) onStop() else onReload() },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = if (isLoading) Icons.Default.Close else Icons.Default.Refresh,
                         contentDescription = if (isLoading) "Stop" else "Refresh"
                     )
+                }
+
+                // Doodle / Local Play toggle button
+                Surface(
+                    onClick = onToggleLocalPlay,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isLocalPlayMode) {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = if (isLocalPlayMode) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .testTag("local_play_toggle")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = "Local Play",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 

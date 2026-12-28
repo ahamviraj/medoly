@@ -1055,7 +1055,59 @@ object FingerprintScriptGenerator {
                     });
                 }
 
+                var lastAfkDismissAt = 0;
+                function autoResumeYouTubeAfkPrompt() {
+                    try {
+                        var host = (location && location.hostname || '').toLowerCase();
+                        if (host.indexOf('youtube.com') === -1 && host.indexOf('youtu.be') === -1) return;
+                        var now = Date.now();
+                        if (now - lastAfkDismissAt < 1500) return;
+
+                        var dialogs = document.querySelectorAll(
+                            'ytm-popup-container, tp-yt-paper-dialog, ytd-popup-container, ytm-confirm-dialog-renderer, yt-confirm-dialog-renderer, [role="dialog"]'
+                        );
+                        for (var i = 0; i < dialogs.length; i++) {
+                            var dlg = dialogs[i];
+                            if (!dlg || (dlg.offsetParent === null && dlg.offsetWidth === 0 && dlg.offsetHeight === 0)) continue;
+                            var dlgText = (dlg.innerText || dlg.textContent || '').toLowerCase();
+                            if (dlgText.indexOf('continue watching') === -1 && dlgText.indexOf('video paused') === -1) continue;
+
+                            var btns = dlg.querySelectorAll('#confirm-button, button, [role="button"], ytm-button-renderer');
+                            for (var j = 0; j < btns.length; j++) {
+                                var btn = btns[j];
+                                if (!btn || (btn.offsetParent === null && btn.offsetWidth === 0 && btn.offsetHeight === 0)) continue;
+                                var btnText = (btn.innerText || btn.textContent || '').trim().toLowerCase();
+                                if (btnText === 'yes' || btnText === 'continue' || btnText.indexOf('yes') === 0) {
+                                    lastAfkDismissAt = now;
+                                    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(function(evtType) {
+                                        try {
+                                            btn.dispatchEvent(new MouseEvent(evtType, {
+                                                view: window,
+                                                bubbles: true,
+                                                cancelable: true,
+                                                buttons: 1
+                                            }));
+                                        } catch(e) {}
+                                    });
+                                    try { if (typeof btn.click === 'function') btn.click(); } catch(e) {}
+                                    setTimeout(function() {
+                                        try {
+                                            var v = document.querySelector('video');
+                                            if (v && v.paused) {
+                                                var p = v.play();
+                                                if (p && typeof p.catch === 'function') p.catch(function() {});
+                                            }
+                                        } catch(e) {}
+                                    }, 150);
+                                    return;
+                                }
+                            }
+                        }
+                    } catch(e) {}
+                }
+
                 const monitorMedia = function() {
+                    autoResumeYouTubeAfkPrompt();
                     try {
                         if (isAdActive()) {
                             lastAdActive = true;
@@ -1107,6 +1159,17 @@ object FingerprintScriptGenerator {
                 window.addEventListener('popstate', scheduleTrackChecks);
                 window.addEventListener('yt-navigate-finish', scheduleTrackChecks);
                 window.addEventListener('yt-page-data-updated', scheduleTrackChecks);
+                if (!window.__feather_afk_observer && typeof MutationObserver !== 'undefined') {
+                    try {
+                        var targetNode = document.body || document.documentElement;
+                        if (targetNode) {
+                            window.__feather_afk_observer = new MutationObserver(function() {
+                                autoResumeYouTubeAfkPrompt();
+                            });
+                            window.__feather_afk_observer.observe(targetNode, { childList: true, subtree: true });
+                        }
+                    } catch(e) {}
+                }
                 monitorMedia();
             } catch(e) {}
         })();

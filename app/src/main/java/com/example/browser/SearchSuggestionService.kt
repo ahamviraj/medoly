@@ -51,7 +51,7 @@ object SearchSuggestionService {
             try {
                 val encodedQuery = URLEncoder.encode(trimmedQuery, "UTF-8")
                 val endpoint = when (searchEngine) {
-                    SearchEngine.GOOGLE -> GOOGLE_SUGGEST_URL + encodedQuery
+                    SearchEngine.YOUTUBE, SearchEngine.GOOGLE -> GOOGLE_SUGGEST_URL + encodedQuery
                     SearchEngine.DUCKDUCKGO -> DUCKDUCKGO_SUGGEST_URL + encodedQuery
                     SearchEngine.BING -> BING_SUGGEST_URL + encodedQuery
                     SearchEngine.BRAVE -> BRAVE_SUGGEST_URL + encodedQuery
@@ -90,7 +90,7 @@ object SearchSuggestionService {
     ): List<String> {
         if (maxResults <= 0) return emptyList()
         return when (searchEngine) {
-            SearchEngine.GOOGLE, SearchEngine.BING -> parseSuggestionsJson(jsonString, maxResults)
+            SearchEngine.YOUTUBE, SearchEngine.GOOGLE, SearchEngine.BING -> parseSuggestionsJson(jsonString, maxResults)
             SearchEngine.DUCKDUCKGO -> parsePhraseObjects(jsonString, maxResults)
             SearchEngine.BRAVE -> parseBraveSuggestions(jsonString, maxResults)
         }

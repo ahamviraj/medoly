@@ -108,11 +108,11 @@ class BrowserPreferences(context: Context) {
     }
 
     fun getSearchEngine(): SearchEngine {
-        val name = prefs.getString(KEY_SEARCH_ENGINE, SearchEngine.GOOGLE.name)
+        val name = prefs.getString(KEY_SEARCH_ENGINE, SearchEngine.YOUTUBE.name)
         return try {
-            SearchEngine.valueOf(name ?: SearchEngine.GOOGLE.name)
+            SearchEngine.valueOf(name ?: SearchEngine.YOUTUBE.name)
         } catch (e: Exception) {
-            SearchEngine.GOOGLE
+            SearchEngine.YOUTUBE
         }
     }
 

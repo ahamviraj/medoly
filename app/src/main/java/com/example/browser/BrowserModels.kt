@@ -4,6 +4,7 @@ import android.net.Uri
 import java.net.URLEncoder
 
 enum class SearchEngine(val displayName: String, val searchUrl: String) {
+    YOUTUBE("YouTube", "https://www.youtube.com/results?search_query="),
     GOOGLE("Google", "https://www.google.com/search?q="),
     DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
     BING("Bing", "https://www.bing.com/search?q="),

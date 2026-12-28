@@ -278,4 +278,30 @@ class TwoTabAndSessionUnitTest {
             com.example.media.MediaSessionManager.stopPlayback(application)
         }
     }
+
+    @Test
+    fun preAddedYouTubeSearch_isDefaultAndBuildsExpectedUrl() {
+        val prefs = com.example.data.BrowserPreferences(application)
+        assertEquals(com.example.browser.SearchEngine.YOUTUBE, prefs.getSearchEngine())
+        val searchUrl = com.example.browser.UrlUtils.parseInputToUrl(
+            "lauryn hill",
+            com.example.browser.SearchEngine.YOUTUBE
+        )
+        assertEquals("https://www.youtube.com/results?search_query=lauryn+hill", searchUrl)
+    }
+
+    @Test
+    fun localPlayUiState_filtersMusicAndVideos() {
+        val items = listOf(
+            com.example.local.LocalMediaItem("a1", android.net.Uri.EMPTY, "Song 1", "Artist", 1000L, isVideo = false),
+            com.example.local.LocalMediaItem("v1", android.net.Uri.EMPTY, "Clip 1", "Camera", 2000L, isVideo = true)
+        )
+        val allState = com.example.local.LocalPlayUiState(items = items, filter = com.example.local.LocalMediaFilter.ALL)
+        val musicState = allState.copy(filter = com.example.local.LocalMediaFilter.MUSIC)
+        val videoState = allState.copy(filter = com.example.local.LocalMediaFilter.VIDEOS)
+
+        assertEquals(2, allState.filteredItems.size)
+        assertEquals(listOf("a1"), musicState.filteredItems.map { it.id })
+        assertEquals(listOf("v1"), videoState.filteredItems.map { it.id })
+    }
 }

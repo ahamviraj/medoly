@@ -166,6 +166,10 @@ dependencies {
   implementation(libs.androidx.webkit)
   // implementation(libs.androidx.swiperefreshlayout)
   implementation(libs.androidx.media)
+  implementation(libs.androidx.media3.exoplayer)
+  implementation(libs.androidx.media3.session)
+  implementation(libs.androidx.media3.ui)
+  implementation(libs.coil.compose)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
 
