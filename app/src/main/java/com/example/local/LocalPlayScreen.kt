@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,6 +85,7 @@ fun LocalPlayScreen(
     onSeek: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    isTablet: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var showNowPlaying by remember { mutableStateOf(false) }
@@ -104,7 +106,60 @@ fun LocalPlayScreen(
             )
             .testTag("local_play_screen")
     ) {
-        if (showNowPlaying && uiState.currentItem != null) {
+        if (isTablet) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.weight(1.15f).fillMaxHeight()) {
+                    LocalLibraryPane(
+                        uiState = uiState,
+                        hasBottomMiniPlayer = false,
+                        onLaunchPermission = {
+                            permissionLauncher.launch(LocalMediaRepository.requiredPermissions())
+                        },
+                        onRescan = onRescan,
+                        onFilterChange = onFilterChange,
+                        onItemClick = { item -> onPlayItem(item) }
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .fillMaxHeight()
+                        .background(Color.Black.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (uiState.currentItem != null) {
+                        ViMusicNowPlayingView(
+                            uiState = uiState,
+                            player = player,
+                            onDismiss = null,
+                            onTogglePlayPause = onTogglePlayPause,
+                            onNext = onNext,
+                            onPrevious = onPrevious,
+                            onSeek = onSeek,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat
+                        )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MusicNote,
+                                contentDescription = null,
+                                tint = AuroraCyan.copy(alpha = 0.7f),
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Text(
+                                text = "Select a track or video to play",
+                                color = Color.White.copy(alpha = 0.65f),
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (showNowPlaying && uiState.currentItem != null) {
             ViMusicNowPlayingView(
                 uiState = uiState,
                 player = player,
@@ -117,12 +172,51 @@ fun LocalPlayScreen(
                 onCycleRepeat = onCycleRepeat
             )
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            LocalLibraryPane(
+                uiState = uiState,
+                hasBottomMiniPlayer = uiState.currentItem != null,
+                onLaunchPermission = {
+                    permissionLauncher.launch(LocalMediaRepository.requiredPermissions())
+                },
+                onRescan = onRescan,
+                onFilterChange = onFilterChange,
+                onItemClick = { item ->
+                    onPlayItem(item)
+                    if (item.isVideo) {
+                        showNowPlaying = true
+                    }
+                }
+            )
+            val current = uiState.currentItem
+            if (current != null) {
+                ViMusicMiniPlayerDock(
+                    current = current,
+                    isPlaying = uiState.isPlaying,
+                    onOpenNowPlaying = { showNowPlaying = true },
+                    onTogglePlayPause = onTogglePlayPause,
+                    onNext = onNext,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalLibraryPane(
+    uiState: LocalPlayUiState,
+    hasBottomMiniPlayer: Boolean,
+    onLaunchPermission: () -> Unit,
+    onRescan: () -> Unit,
+    onFilterChange: (LocalMediaFilter) -> Unit,
+    onItemClick: (LocalMediaItem) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
                 // Header + Filter Pills (ViMusic Glass Style)
                 Column(
                     modifier = Modifier
@@ -213,9 +307,7 @@ fun LocalPlayScreen(
                                 fontWeight = FontWeight.Medium
                             )
                             Button(
-                                onClick = {
-                                    permissionLauncher.launch(LocalMediaRepository.requiredPermissions())
-                                },
+                                onClick = onLaunchPermission,
                                 colors = ButtonDefaults.buttonColors(containerColor = AuroraViolet)
                             ) {
                                 Text("Grant Storage Access", color = Color.White)
@@ -243,7 +335,7 @@ fun LocalPlayScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = if (uiState.currentItem != null) 84.dp else 16.dp),
+                        contentPadding = PaddingValues(bottom = if (hasBottomMiniPlayer) 84.dp else 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(uiState.filteredItems, key = { it.id }) { item ->
@@ -252,93 +344,91 @@ fun LocalPlayScreen(
                                 item = item,
                                 isCurrent = isCurrent,
                                 isPlaying = isCurrent && uiState.isPlaying,
-                                onClick = {
-                                    onPlayItem(item)
-                                    if (item.isVideo) {
-                                        showNowPlaying = true
-                                    }
-                                }
+                                onClick = { onItemClick(item) }
                             )
                         }
                     }
                 }
-            }
+    }
+}
 
-            // ViMusic Mini-Player Dock
-            val current = uiState.currentItem
-            if (current != null) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF1A1D36), Color(0xFF121424))
-                            )
-                        )
-                        .border(1.dp, AuroraViolet.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
-                        .clickable { showNowPlaying = true }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(AuroraViolet.copy(alpha = 0.25f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (current.artworkUri != null && !current.isVideo) {
-                            AsyncImage(
-                                model = current.artworkUri,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (current.isVideo) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                tint = AuroraCyan
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = current.title,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = current.artist,
-                            color = Color.White.copy(alpha = 0.65f),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(onClick = onTogglePlayPause) {
-                        Icon(
-                            imageVector = if (uiState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-                            tint = Color.White
-                        )
-                    }
-                    IconButton(onClick = onNext) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = "Next",
-                            tint = Color.White
-                        )
-                    }
-                }
+@Composable
+private fun ViMusicMiniPlayerDock(
+    current: LocalMediaItem,
+    isPlaying: Boolean,
+    onOpenNowPlaying: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(12.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF1A1D36), Color(0xFF121424))
+                )
+            )
+            .border(1.dp, AuroraViolet.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onOpenNowPlaying)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(AuroraViolet.copy(alpha = 0.25f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (current.artworkUri != null && !current.isVideo) {
+                AsyncImage(
+                    model = current.artworkUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = if (current.isVideo) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = AuroraCyan
+                )
             }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = current.title,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = current.artist,
+                color = Color.White.copy(alpha = 0.65f),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        IconButton(onClick = onTogglePlayPause) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = Color.White
+            )
+        }
+        IconButton(onClick = onNext) {
+            Icon(
+                imageVector = Icons.Rounded.SkipNext,
+                contentDescription = "Next",
+                tint = Color.White
+            )
         }
     }
 }
@@ -430,7 +520,7 @@ private fun LocalMediaRow(
 private fun ViMusicNowPlayingView(
     uiState: LocalPlayUiState,
     player: Player?,
-    onDismiss: () -> Unit,
+    onDismiss: (() -> Unit)?,
     onTogglePlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -451,12 +541,16 @@ private fun ViMusicNowPlayingView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onDismiss) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Back to list",
-                    tint = Color.White
-                )
+            if (onDismiss != null) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Back to list",
+                        tint = Color.White
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(48.dp))
             }
             Text(
                 text = if (item.isVideo) "LOCAL VIDEO" else "NOW PLAYING",

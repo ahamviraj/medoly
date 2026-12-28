@@ -304,4 +304,18 @@ class TwoTabAndSessionUnitTest {
         assertEquals(listOf("a1"), musicState.filteredItems.map { it.id })
         assertEquals(listOf("v1"), videoState.filteredItems.map { it.id })
     }
+
+    @Test
+    fun deviceUtils_routesYouTubeByTabletVsMobile() {
+        assertEquals("https://www.youtube.com", com.example.browser.DeviceUtils.youtubeHomeUrl(isTablet = true))
+        assertEquals("https://m.youtube.com", com.example.browser.DeviceUtils.youtubeHomeUrl(isTablet = false))
+        assertEquals(
+            "https://www.youtube.com/results?search_query=",
+            com.example.browser.DeviceUtils.youtubeSearchBase(isTablet = true)
+        )
+        assertEquals(
+            "https://m.youtube.com/results?search_query=",
+            com.example.browser.DeviceUtils.youtubeSearchBase(isTablet = false)
+        )
+    }
 }

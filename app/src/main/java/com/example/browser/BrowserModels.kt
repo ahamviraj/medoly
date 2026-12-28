@@ -335,6 +335,22 @@ object UrlUtils {
 }
 
 object DeviceUtils {
+    fun isTablet(context: android.content.Context): Boolean {
+        return context.resources.configuration.smallestScreenWidthDp >= 600
+    }
+
+    fun youtubeHomeUrl(isTablet: Boolean): String {
+        return if (isTablet) "https://www.youtube.com" else "https://m.youtube.com"
+    }
+
+    fun youtubeSearchBase(isTablet: Boolean): String {
+        return if (isTablet) {
+            "https://www.youtube.com/results?search_query="
+        } else {
+            "https://m.youtube.com/results?search_query="
+        }
+    }
+
     val isEmulator: Boolean by lazy {
         val fingerprint = android.os.Build.FINGERPRINT.lowercase()
         val model = android.os.Build.MODEL.lowercase()

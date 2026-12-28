@@ -199,4 +199,38 @@ class MinimalTopBarRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("lofi hip hop").assertIsDisplayed()
     }
+
+    @Test
+    fun `tablet side rail renders tabs, local play, and switches views`() {
+        var selectedTab = -1
+        var localSelected = false
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.components.TabletSideRail(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    isLocalPlayMode = false,
+                    activeMediaTabId = "tab-1",
+                    webPlaybackState = com.example.media.BrowserPlaybackState.PLAYING,
+                    webMetadata = com.example.media.BrowserMediaMetadata("Test Track", "Artist"),
+                    localUiState = com.example.local.LocalPlayUiState(),
+                    onSelectTab = { selectedTab = it },
+                    onSelectLocalPlay = { localSelected = true },
+                    onToggleWebPlayPause = {},
+                    onWebNext = {},
+                    onWebPrev = {},
+                    onToggleLocalPlayPause = {},
+                    onLocalNext = {},
+                    onLocalPrev = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("tablet_side_rail").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rail_tab_2").performClick()
+        assertEquals(1, selectedTab)
+        composeTestRule.onNodeWithTag("rail_local_play").performClick()
+        assertTrue(localSelected)
+    }
 }

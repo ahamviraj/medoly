@@ -1129,9 +1129,21 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun adaptYouTubeUrlForDevice(url: String, isTablet: Boolean): String {
+        if (url.isBlank()) return url
+        return if (isTablet) {
+            url.replace("https://m.youtube.com", "https://www.youtube.com", ignoreCase = true)
+        } else {
+            url.replace("https://www.youtube.com", "https://m.youtube.com", ignoreCase = true)
+                .replace("https://youtube.com", "https://m.youtube.com", ignoreCase = true)
+        }
+    }
+
     fun navigateTo(input: String) {
         setBarsVisible(true)
-        val rawParsedUrl = UrlUtils.parseInputToUrl(input, searchEngine.value)
+        val isTabletDevice = DeviceUtils.isTablet(context)
+        val baseParsedUrl = UrlUtils.parseInputToUrl(input, searchEngine.value)
+        val rawParsedUrl = adaptYouTubeUrlForDevice(baseParsedUrl, isTabletDevice)
         val parsedUrl = UrlSanitizer.sanitize(rawParsedUrl, stripTrackingParams.value)
         val secureUrl = UrlUtils.applyHttpsMode(parsedUrl, httpsMode.value)
         if (secureUrl == null) {

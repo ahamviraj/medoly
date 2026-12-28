@@ -7,14 +7,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,11 +43,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.browser.AppThemeMode
 import com.example.browser.BrowserViewModel
+import com.example.browser.DeviceUtils
 import com.example.data.model.BrowserTab
 import com.example.local.LocalPlayScreen
 import com.example.local.LocalPlayViewModel
+import com.example.media.MediaControlAction
 import com.example.media.MediaSessionManager
 import com.example.ui.components.MinimalTopBar
+import com.example.ui.components.TabletSideRail
 import com.example.ui.components.WebViewContainer
 
 @Composable
@@ -76,11 +84,15 @@ fun BrowserScreen(
     val isHome = currentUrl.isBlank() || currentUrl == "about:blank"
 
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isTablet = configuration.smallestScreenWidthDp >= 600 || configuration.screenWidthDp >= 720
     val focusManager = LocalFocusManager.current
     var isLocalPlayMode by remember { mutableStateOf(false) }
     val localPlayViewModel: LocalPlayViewModel = viewModel()
     val localUiState by localPlayViewModel.uiState.collectAsStateWithLifecycle()
     val localPlayer by localPlayViewModel.playerFlow.collectAsStateWithLifecycle()
+    val webPlaybackState by MediaSessionManager.playbackState.collectAsStateWithLifecycle()
+    val webMetadata by MediaSessionManager.currentMetadata.collectAsStateWithLifecycle()
 
     val systemInDark = isSystemInDarkTheme()
     val isDarkTheme = when (themeMode) {
@@ -89,7 +101,7 @@ fun BrowserScreen(
         AppThemeMode.SYSTEM -> systemInDark
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Row(modifier = modifier.fillMaxSize()) {
         BackHandler {
             if (isLocalPlayMode) {
                 isLocalPlayMode = false
@@ -98,6 +110,36 @@ fun BrowserScreen(
             } else {
                 (context as? Activity)?.finish()
             }
+        }
+
+        if (isTablet) {
+            TabletSideRail(
+                tabs = currentTabs,
+                activeTabId = activeTabState?.id,
+                isLocalPlayMode = isLocalPlayMode,
+                activeMediaTabId = activeMediaTabId,
+                webPlaybackState = webPlaybackState,
+                webMetadata = webMetadata,
+                localUiState = localUiState,
+                onSelectTab = { index ->
+                    isLocalPlayMode = false
+                    focusManager.clearFocus(force = true)
+                    viewModel.selectTabByIndex(index)
+                },
+                onSelectLocalPlay = {
+                    focusManager.clearFocus(force = true)
+                    isLocalPlayMode = true
+                },
+                onToggleWebPlayPause = { MediaSessionManager.dispatchAction(MediaControlAction.TOGGLE_PLAY_PAUSE) },
+                onWebNext = { MediaSessionManager.dispatchAction(MediaControlAction.NEXT) },
+                onWebPrev = { MediaSessionManager.dispatchAction(MediaControlAction.PREVIOUS) },
+                onToggleLocalPlayPause = { localPlayViewModel.togglePlayPause() },
+                onLocalNext = { localPlayViewModel.next() },
+                onLocalPrev = { localPlayViewModel.previous() },
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+            )
         }
 
         Scaffold(
@@ -138,7 +180,9 @@ fun BrowserScreen(
                 }
             },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         ) { _ ->
             val activeTabId = activeTabState?.id ?: ""
             val activeTabProfileId = activeTabState?.profileId
@@ -207,7 +251,7 @@ fun BrowserScreen(
                             WebViewContainer(
                                 tabId = tab.id,
                                 initialUrl = tab.url,
-                                isDesktopMode = tab.isDesktopMode,
+                                isDesktopMode = tab.isDesktopMode || isTablet,
                                 isAdBlockEnabled = isAdBlockEnabled,
                                 whitelistedDomains = whitelistedDomains,
                                 blockThirdPartyCookies = blockThirdPartyCookies,
@@ -246,7 +290,7 @@ fun BrowserScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        FilledTonalButton(onClick = { viewModel.navigateTo("https://m.youtube.com") }) {
+                        FilledTonalButton(onClick = { viewModel.navigateTo(DeviceUtils.youtubeHomeUrl(isTablet)) }) {
                             Text("Open YouTube")
                         }
                     }
@@ -266,6 +310,7 @@ fun BrowserScreen(
                         onSeek = { pos -> localPlayViewModel.seekTo(pos) },
                         onToggleShuffle = { localPlayViewModel.toggleShuffle() },
                         onCycleRepeat = { localPlayViewModel.cycleRepeat() },
+                        isTablet = isTablet,
                         modifier = Modifier
                             .fillMaxSize()
                             .zIndex(20f)

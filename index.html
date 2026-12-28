@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Medoly tablet and desktop media browser with persistent background playback and ViMusic-inspired local play." />
+  <title>Medoly: Tablet and Desktop UI Inspiration</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* Hallmark-inspired design tokens — zero literal colors outside :root */
+    :root {
+      --bg-canvas: #0b0d12;
+      --bg-rail: #11141c;
+      --bg-surface: #161a24;
+      --bg-surface-elevated: #1d2230;
+      --bg-input: #0e1118;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f3f5f8;
+      --text-secondary: #9aa3b2;
+      --text-muted: #687285;
+      --accent-signal: #ff4d4d;
+      --accent-signal-soft: rgba(255, 77, 77, 0.14);
+      --accent-local: #14b8a6;
+      --accent-local-soft: rgba(20, 184, 166, 0.14);
+      --accent-active: #e2e8f0;
+      --focus-ring: #38bdf8;
+      --font-sans: "Instrument Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+      --rail-width: 232px;
+      --topbar-height: 60px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow-x: clip;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Astryx-style AppShell: SideNav + TopNav + Stage */
+    .app-shell {
+      display: grid;
+      grid-template-columns: var(--rail-width) minmax(0, 1fr);
+      grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+      grid-template-areas:
+        "rail topbar"
+        "rail stage";
+      height: 100vh;
+      max-width: 1920px;
+      margin: 0 auto;
+      background: var(--bg-canvas);
+    }
+
+    /* Left SideNav Rail */
+    .side-rail {
+      grid-area: rail;
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 12px;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 8px;
+      border-radius: var(--radius-pill);
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 4px 10px 2px;
+      font-weight: 500;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-surface);
+    }
+
+    .nav-item[aria-current="page"] {
+      background: var(--bg-surface-elevated);
+      border-color: var(--border-strong);
+    }
+
+    .nav-item-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .nav-item-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-item-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .playing-pill {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--accent-signal);
+      background: var(--accent-signal-soft);
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    .playing-pill.local {
+      color: var(--accent-local);
+      background: var(--accent-local-soft);
+    }
+
+    /* Pinned Background Now-Playing Deck in Side Rail */
+    .bg-deck {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bg-deck-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .bg-deck-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bg-deck-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-surface-elevated);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn.primary {
+      background: var(--text-primary);
+      color: var(--bg-canvas);
+      border-color: transparent;
+    }
+
+    .icon-btn.primary:hover {
+      background: var(--accent-active);
+    }
+
+    /* TopNav Command Bar */
+    .top-bar {
+      grid-area: topbar;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 18px;
+      background: var(--bg-rail);
+      border-bottom: 1px solid var(--border-subtle);
+      min-width: 0;
+    }
+
+    .tab-switcher-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-elevated);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .tab-switcher-btn:hover {
+      border-color: var(--text-secondary);
+    }
+
+    .omnibox {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+    }
+
+    .omnibox:focus-within {
+      border-color: var(--focus-ring);
+    }
+
+    .search-engine-chip {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-signal);
+      background: var(--accent-signal-soft);
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    .omnibox-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+
+    .omnibox-input::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+    }
+
+    .doodle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .doodle-btn[aria-pressed="true"] {
+      background: var(--accent-local-soft);
+      border-color: var(--accent-local);
+      color: var(--accent-local);
+    }
+
+    /* Main Stage */
+    .stage {
+      grid-area: stage;
+      padding: 18px;
+      overflow-y: auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .view-panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .view-panel.active {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Web Browser Stage (Tablet/Desktop) */
+    .browser-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .video-viewport {
+      position: relative;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .player-frame {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      background: var(--bg-input);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+    }
+
+    .player-backdrop {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 22% 28%, var(--accent-signal-soft), transparent 55%),
+        radial-gradient(circle at 82% 76%, var(--accent-local-soft), transparent 50%);
+      pointer-events: none;
+    }
+
+    .player-meta-overlay {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .player-title-block {
+      min-width: 0;
+    }
+
+    .player-title-block h1, h2 {
+      text-wrap: balance;
+    }
+
+    .player-title-block h1 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 700;
+      overflow-wrap: break-word;
+    }
+
+    .player-title-block p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .player-bottom-bar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .scrubber-track {
+      flex: 1;
+      height: 5px;
+      background: var(--border-strong);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+
+    .scrubber-fill {
+      width: 42%;
+      height: 100%;
+      background: var(--accent-signal);
+    }
+
+    /* Simulated YouTube AFK Dialog */
+    .afk-toast {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background: var(--bg-canvas);
+      opacity: 0.96;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .afk-toast.visible {
+      display: flex;
+    }
+
+    .afk-dialog {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .afk-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-ghost {
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-surface);
+    }
+
+    .btn-confirm {
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: var(--text-primary);
+      color: var(--bg-canvas);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .side-queue {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .side-queue h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-rail);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+
+    .queue-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .queue-item-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .queue-item-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Local Play Tablet/Desktop Split View (ViMusic-inspired) */
+    .local-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .local-library, .local-player {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-rail);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-pill[aria-pressed="true"] {
+      background: var(--accent-local-soft);
+      border-color: var(--accent-local);
+      color: var(--accent-local);
+    }
+
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-rail);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+    }
+
+    .track-row[aria-selected="true"] {
+      border-color: var(--accent-local);
+      background: var(--accent-local-soft);
+    }
+
+    .local-artwork {
+      width: 100%;
+      max-width: 240px;
+      aspect-ratio: 1 / 1;
+      margin: 8px auto 0;
+      border-radius: var(--radius-lg);
+      background: var(--bg-rail);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-local);
+    }
+
+    .local-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 10px 14px;
+      background: var(--bg-rail);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    @media (max-width: 960px) {
+      .app-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "topbar"
+          "stage";
+      }
+      .side-rail {
+        display: none;
+      }
+      .browser-stage, .local-split {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Astryx-inspired SideNav -->
+    <aside class="side-rail" aria-label="Workspace navigation">
+      <div>
+        <div class="brand-row">
+          <div class="brand-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="4" stroke="currentColor" stroke-width="2" />
+              <path d="M10 9l5 3-5 3V9z" fill="currentColor" />
+            </svg>
+            <span>Medoly</span>
+          </div>
+          <span class="brand-badge">Tablet / Desktop</span>
+        </div>
+
+        <nav class="nav-group" style="margin-top: 14px;">
+          <div class="nav-label">Browser tabs</div>
+          <button class="nav-item" id="nav-tab-1" aria-current="page" data-view="tab1">
+            <div class="nav-item-main">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+                <path d="M10 8.5l6 3.5-6 3.5v-7z" fill="currentColor" />
+              </svg>
+              <div>
+                <div class="nav-item-title">Tab 1: YouTube</div>
+                <div class="nav-item-sub">m.youtube.com</div>
+              </div>
+            </div>
+            <span class="playing-pill" id="pill-tab-1">Playing</span>
+          </button>
+
+          <button class="nav-item" id="nav-tab-2" data-view="tab2">
+            <div class="nav-item-main">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="4" y="5" width="16" height="14" rx="3" stroke="currentColor" stroke-width="2" />
+                <path d="M8 9h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <div>
+                <div class="nav-item-title">Tab 2: Dailymotion</div>
+                <div class="nav-item-sub">dailymotion.com</div>
+              </div>
+            </div>
+          </button>
+
+          <div class="nav-label" style="margin-top: 10px;">On-device media</div>
+          <button class="nav-item" id="nav-local" data-view="local">
+            <div class="nav-item-main">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <div>
+                <div class="nav-item-title">Local Play</div>
+                <div class="nav-item-sub">Music &amp; Videos</div>
+              </div>
+            </div>
+            <span class="playing-pill local" id="pill-local" hidden>Playing</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Persistent Background Media Dock -->
+      <section class="bg-deck" aria-label="Background playback">
+        <div class="bg-deck-head">
+          <span id="deck-source">Tab 1 audio active</span>
+          <span id="deck-state">Playing</span>
+        </div>
+        <div class="bg-deck-title" id="deck-title">Lauryn Hill: The Miseducation</div>
+        <div class="bg-deck-controls">
+          <button class="icon-btn" id="deck-prev" aria-label="Previous track">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M6 6v12M18 6l-8 6 8 6V6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button class="icon-btn primary" id="deck-play" aria-label="Pause or play">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M8 6h3v12H8zM13 6h3v12h-3z" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="deck-next" aria-label="Next track">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M18 6v12M6 6l8 6-8 6V6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Minimal Top Command Bar -->
+    <header class="top-bar">
+      <button class="tab-switcher-btn" id="one-click-tab" type="button" title="One-click switch between Tab 1 and Tab 2">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M7 7h11l-3-3M17 17H6l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span id="tab-switcher-label">Tab 1</span>
+      </button>
+
+      <form class="omnibox" id="omnibox-form">
+        <span class="search-engine-chip">YouTube Search</span>
+        <input
+          class="omnibox-input"
+          id="omnibox-input"
+          type="text"
+          value="https://m.youtube.com/watch?v=T6QKqFPRZSA"
+          placeholder="Search YouTube or enter website URL"
+          aria-label="Search YouTube or enter website URL"
+        />
+      </form>
+
+      <button class="icon-btn" id="refresh-btn" type="button" aria-label="Refresh page">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+
+      <button class="doodle-btn" id="doodle-local-btn" type="button" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span>Local Play</span>
+      </button>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="stage">
+      <!-- View 1: Tab 1 (YouTube) -->
+      <section class="view-panel active" id="panel-tab1" aria-label="Tab 1 YouTube">
+        <div class="browser-stage">
+          <div class="video-viewport">
+            <div class="player-frame">
+              <div class="player-backdrop"></div>
+              <div class="player-meta-overlay">
+                <div class="player-title-block">
+                  <h1 id="yt-video-title">The Miseducation of Lauryn Hill</h1>
+                  <p id="yt-channel">Lauryn Hill, Background MediaSession active</p>
+                </div>
+                <button class="btn-ghost" id="simulate-afk-btn" type="button">Test AFK Prompt</button>
+              </div>
+
+              <div class="player-bottom-bar">
+                <span style="font-size: 12px; font-family: var(--font-mono);">02:14</span>
+                <div class="scrubber-track" aria-hidden="true"><div class="scrubber-fill"></div></div>
+                <span style="font-size: 12px; font-family: var(--font-mono);">05:43</span>
+              </div>
+
+              <!-- YouTube AFK Prompt Simulation -->
+              <div class="afk-toast" id="afk-toast" role="dialog" aria-modal="true" aria-label="Continue watching prompt">
+                <div class="afk-dialog">
+                  <div style="font-weight: 600;">Video paused. Continue watching?</div>
+                  <div style="font-size: 13px; color: var(--text-secondary);" id="afk-status">
+                    Medoly auto-clicker detected dialog, clicking Yes…
+                  </div>
+                  <div class="afk-actions">
+                    <button class="btn-confirm" id="afk-yes-btn" type="button">Yes</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="status-strip">
+              <span id="nav-preview-url">Active URL: https://m.youtube.com/watch?v=T6QKqFPRZSA</span>
+              <span>Cookies persistent</span>
+            </div>
+          </div>
+
+          <aside class="side-queue">
+            <h2>Quick YouTube Queue</h2>
+            <button class="queue-item" type="button" data-yt-search="Superstar Lauryn Hill">
+              <div>
+                <div class="queue-item-title">Superstar</div>
+                <div class="queue-item-sub">Search YouTube</div>
+              </div>
+              <span style="font-size: 12px; font-family: var(--font-mono);">04:58</span>
+            </button>
+            <button class="queue-item" type="button" data-yt-search="Final Hour Lauryn Hill">
+              <div>
+                <div class="queue-item-title">Final Hour</div>
+                <div class="queue-item-sub">Search YouTube</div>
+              </div>
+              <span style="font-size: 12px; font-family: var(--font-mono);">04:16</span>
+            </button>
+            <button class="queue-item" type="button" data-yt-search="When It Hurts So Bad">
+              <div>
+                <div class="queue-item-title">When It Hurts So Bad</div>
+                <div class="queue-item-sub">Search YouTube</div>
+              </div>
+              <span style="font-size: 12px; font-family: var(--font-mono);">05:43</span>
+            </button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- View 2: Tab 2 (Dailymotion) -->
+      <section class="view-panel" id="panel-tab2" aria-label="Tab 2 Dailymotion">
+        <div class="video-viewport">
+          <div class="player-frame">
+            <div class="player-backdrop"></div>
+            <div class="player-meta-overlay">
+              <div class="player-title-block">
+                <h1>Dailymotion (Tab 2)</h1>
+                <p>Tab 1 audio keeps playing in the background while you browse Tab 2.</p>
+              </div>
+              <button class="btn-confirm" id="takeover-tab2-btn" type="button">Play Tab 2 Media</button>
+            </div>
+            <div class="player-bottom-bar">
+              <span style="font-size: 12px; color: var(--text-secondary);">Page kept alive in memory</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Local Play (ViMusic-inspired Tablet/Desktop Split) -->
+      <section class="view-panel" id="panel-local" aria-label="Local Play">
+        <div class="local-split">
+          <div class="local-library">
+            <div class="filter-row">
+              <h2 style="margin: 0; font-size: 18px;">On-Device Library</h2>
+              <div class="filter-pills">
+                <button class="filter-pill" type="button" aria-pressed="true" data-filter="all">All</button>
+                <button class="filter-pill" type="button" aria-pressed="false" data-filter="music">Music</button>
+                <button class="filter-pill" type="button" aria-pressed="false" data-filter="videos">Videos</button>
+              </div>
+            </div>
+
+            <div class="track-list" id="local-track-list">
+              <button class="track-row" type="button" aria-selected="true" data-kind="music" data-title="Midnight City (FLAC)" data-artist="Local Music">
+                <div>
+                  <div class="queue-item-title">Midnight City (FLAC)</div>
+                  <div class="queue-item-sub">Local Music</div>
+                </div>
+                <span style="font-size: 12px; font-family: var(--font-mono);">04:03</span>
+              </button>
+              <button class="track-row" type="button" aria-selected="false" data-kind="music" data-title="Nujabes: Aruarian Dance" data-artist="Local Music">
+                <div>
+                  <div class="queue-item-title">Nujabes: Aruarian Dance</div>
+                  <div class="queue-item-sub">Local Music</div>
+                </div>
+                <span style="font-size: 12px; font-family: var(--font-mono);">04:10</span>
+              </button>
+              <button class="track-row" type="button" aria-selected="false" data-kind="videos" data-title="Live Session 1080p.mp4" data-artist="Local Video">
+                <div>
+                  <div class="queue-item-title">Live Session 1080p.mp4</div>
+                  <div class="queue-item-sub">Local Video</div>
+                </div>
+                <span style="font-size: 12px; font-family: var(--font-mono);">12:45</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="local-player">
+            <div style="font-size: 12px; color: var(--text-secondary);">ViMusic Local Player</div>
+            <div class="local-artwork">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.8" />
+                <circle cx="18" cy="16" r="3" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+            </div>
+            <div style="text-align: center;">
+              <div style="font-size: 18px; font-weight: 700;" id="local-now-title">Midnight City (FLAC)</div>
+              <div style="font-size: 13px; color: var(--text-secondary);" id="local-now-artist">Local Music</div>
+            </div>
+            <div class="scrubber-track" aria-hidden="true"><div class="scrubber-fill" style="background: var(--accent-local); width: 35%;"></div></div>
+            <div class="local-controls">
+              <button class="icon-btn" type="button" aria-label="Previous local track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6 6v12M18 6l-8 6 8 6V6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button class="icon-btn primary" type="button" id="local-play-btn" aria-label="Play local track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M8 6l10 6-10 6V6z" fill="currentColor" />
+                </svg>
+              </button>
+              <button class="icon-btn" type="button" aria-label="Next local track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M18 6v12M6 6l8 6-8 6V6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var activeTab = 'tab1';
+      var currentView = 'tab1';
+      var omniboxInput = document.getElementById('omnibox-input');
+      var navPreviewUrl = document.getElementById('nav-preview-url');
+      var tabSwitcherLabel = document.getElementById('tab-switcher-label');
+      var doodleBtn = document.getElementById('doodle-local-btn');
+
+      function showView(view) {
+        currentView = view;
+        if (view === 'tab1' || view === 'tab2') {
+          activeTab = view;
+        }
+        document.querySelectorAll('.view-panel').forEach(function (p) {
+          p.classList.toggle('active', p.id === 'panel-' + view);
+        });
+        document.querySelectorAll('.nav-item').forEach(function (btn) {
+          if (btn.dataset.view === view) {
+            btn.setAttribute('aria-current', 'page');
+          } else {
+            btn.removeAttribute('aria-current');
+          }
+        });
+        doodleBtn.setAttribute('aria-pressed', String(view === 'local'));
+        tabSwitcherLabel.textContent = activeTab === 'tab1' ? 'Tab 1' : 'Tab 2';
+        if (view === 'tab1') {
+          omniboxInput.value = 'https://m.youtube.com/watch?v=T6QKqFPRZSA';
+        } else if (view === 'tab2') {
+          omniboxInput.value = 'https://www.dailymotion.com';
+        }
+      }
+
+      document.querySelectorAll('.nav-item').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          showView(btn.dataset.view);
+        });
+      });
+
+      document.getElementById('one-click-tab').addEventListener('click', function () {
+        showView(activeTab === 'tab1' ? 'tab2' : 'tab1');
+      });
+
+      doodleBtn.addEventListener('click', function () {
+        showView(currentView === 'local' ? activeTab : 'local');
+      });
+
+      document.getElementById('omnibox-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var raw = omniboxInput.value.trim();
+        if (!raw) return;
+        var resolved = /^https?:\/\//i.test(raw) || raw.indexOf('.') !== -1 && raw.indexOf(' ') === -1
+          ? (/^https?:\/\//i.test(raw) ? raw : 'https://' + raw)
+          : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(raw);
+        omniboxInput.value = resolved;
+        navPreviewUrl.textContent = 'Active URL: ' + resolved;
+        showView(activeTab);
+      });
+
+      document.querySelectorAll('[data-yt-search]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var q = btn.getAttribute('data-yt-search');
+          var url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+          omniboxInput.value = url;
+          navPreviewUrl.textContent = 'Active URL: ' + url;
+        });
+      });
+
+      // Simulate YouTube AFK "Continue watching?" auto-click
+      var afkToast = document.getElementById('afk-toast');
+      document.getElementById('simulate-afk-btn').addEventListener('click', function () {
+        afkToast.classList.add('visible');
+        setTimeout(function () {
+          document.getElementById('afk-yes-btn').click();
+        }, 900);
+      });
+      document.getElementById('afk-yes-btn').addEventListener('click', function () {
+        afkToast.classList.remove('visible');
+      });
+
+      // Local Play filter & track selection
+      document.querySelectorAll('.filter-pill').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          var filter = pill.dataset.filter;
+          document.querySelectorAll('.filter-pill').forEach(function (p) {
+            p.setAttribute('aria-pressed', String(p === pill));
+          });
+          document.querySelectorAll('.track-row').forEach(function (row) {
+            row.style.display = (filter === 'all' || row.dataset.kind === filter) ? 'flex' : 'none';
+          });
+        });
+      });
+
+      document.querySelectorAll('.track-row').forEach(function (row) {
+        row.addEventListener('click', function () {
+          document.querySelectorAll('.track-row').forEach(function (r) {
+            r.setAttribute('aria-selected', 'false');
+          });
+          row.setAttribute('aria-selected', 'true');
+          document.getElementById('local-now-title').textContent = row.dataset.title;
+          document.getElementById('local-now-artist').textContent = row.dataset.artist;
+          document.getElementById('deck-source').textContent = 'Local Play active';
+          document.getElementById('deck-title').textContent = row.dataset.title;
+          document.getElementById('pill-tab-1').hidden = true;
+          document.getElementById('pill-local').hidden = false;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
