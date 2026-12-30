@@ -47,8 +47,16 @@ import com.example.browser.ContextMenuData
 import com.example.browser.ContextMenuType
 import com.example.browser.HttpsMode
 
-private const val DESKTOP_USER_AGENT =
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+private const val FALLBACK_DESKTOP_USER_AGENT =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+private fun buildDesktopUserAgent(cleanMobileUa: String?): String {
+    if (cleanMobileUa.isNullOrBlank()) return FALLBACK_DESKTOP_USER_AGENT
+    return cleanMobileUa
+        .replace(Regex("\\(Linux;[^)]+\\)"), "(X11; Linux x86_64)")
+        .replace(" Mobile ", " ")
+        .replace(" Mobile/", " ")
+}
 
 private fun isMediaSite(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
@@ -116,9 +124,6 @@ private fun installDocumentStartScripts(
         return
     }
     val scripts = mutableListOf<Pair<String, Set<String>>>()
-    if (adBlockEnabled) {
-        scripts += YouTubeAdBlocker.getYouTubeAdBlockScript() to YOUTUBE_SCRIPT_ORIGINS
-    }
     // The media-session bridge is independent of background play. It must be present so
     // the notification, lock screen, Bluetooth controls, and seek bar work even when the
     // user has not opted into background playback.
@@ -132,18 +137,18 @@ private fun installDocumentStartScripts(
     if (hideCookieBanners) {
         scripts += FingerprintScriptGenerator.generateCookieBannerHiderScript() to setOf("*")
     }
-    // Always install per-profile seeded hardware anti-fingerprinting (Canvas, WebGL, AudioContext,
-    // Battery, and WebRTC IP leak guard) so every profile & private session has an isolated hardware hash!
     val shouldSpoofNavigator = !isPrivate &&
         (preset != FingerprintPreset.DEFAULT || !customUserAgent.isNullOrBlank())
-    scripts += FingerprintScriptGenerator.generateInjectionScript(
-        preset = preset,
-        customUserAgent = customUserAgent,
-        enableCanvasNoise = true,
-        fingerprintSeed = fingerprintSeed,
-        enableWebRtcProtection = webRtcProtectionEnabled,
-        spoofNavigatorIdentity = shouldSpoofNavigator
-    ) to setOf("*")
+    if (shouldSpoofNavigator) {
+        scripts += FingerprintScriptGenerator.generateInjectionScript(
+            preset = preset,
+            customUserAgent = customUserAgent,
+            enableCanvasNoise = true,
+            fingerprintSeed = fingerprintSeed,
+            enableWebRtcProtection = webRtcProtectionEnabled,
+            spoofNavigatorIdentity = true
+        ) to setOf("*")
+    }
     val handlers = mutableListOf<ScriptHandler>()
     try {
         scripts.forEach { (script, origins) ->
@@ -581,7 +586,7 @@ fun WebViewContainer(
                 }
                 is WebViewAction.SetDesktopMode -> {
                     val ua = when {
-                        action.enabled -> DESKTOP_USER_AGENT
+                        action.enabled -> buildDesktopUserAgent(defaultUserAgent)
                         !currentCustomUserAgentState.isNullOrBlank() -> currentCustomUserAgentState
                         currentPresetState.userAgent.isNotBlank() -> currentPresetState.userAgent
                         else -> defaultUserAgent
@@ -776,9 +781,6 @@ fun WebViewContainer(
                     webView.evaluateJavascript(FingerprintScriptGenerator.generateBackgroundPlayShimScript(), null)
                 }
             }
-            if (isAdBlockEnabled && YouTubeAdBlocker.isYouTube(currentUrl)) {
-                webView.evaluateJavascript(YouTubeAdBlocker.getYouTubeAdBlockScript(), null)
-            }
             val shouldSpoofNavigator = !isPrivate &&
                 (activePreset != FingerprintPreset.DEFAULT || !effectiveCustomUserAgent.isNullOrBlank())
             webView.evaluateJavascript(
@@ -960,10 +962,14 @@ fun WebViewContainer(
 
                             // Profile Fingerprint & User-Agent Configuration
                             userAgentString = when {
-                                isDesktopMode -> DESKTOP_USER_AGENT
+                                isDesktopMode -> buildDesktopUserAgent(defaultUserAgent)
                                 !effectiveCustomUserAgent.isNullOrBlank() -> effectiveCustomUserAgent
                                 activePreset.userAgent.isNotBlank() -> activePreset.userAgent
                                 else -> defaultUserAgent ?: settings.userAgentString
+                            }
+
+                            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(this, emptySet())
                             }
 
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -1060,12 +1066,7 @@ fun WebViewContainer(
                                                 )
                                             }
                                         }
-                                        if (currentAdBlockEnabled && YouTubeAdBlocker.isYouTube(committedUrl)) {
-                                            view?.evaluateJavascript(
-                                                YouTubeAdBlocker.getYouTubeAdBlockScript(),
-                                                null
-                                            )
-                                        }
+                                        // YouTube AFK auto-resume and media bridge are injected via document-start / fallback scripts.
                                         if (currentSendPrivacySignals) {
                                             view?.evaluateJavascript(
                                                 FingerprintScriptGenerator.generatePrivacySignalsScript(),
@@ -1134,12 +1135,7 @@ fun WebViewContainer(
                                                 )
                                             }
                                         }
-                                        if (currentAdBlockEnabled && YouTubeAdBlocker.isYouTube(finishedUrl)) {
-                                            view?.evaluateJavascript(
-                                                YouTubeAdBlocker.getYouTubeAdBlockScript(),
-                                                null
-                                            )
-                                        }
+                                        // Leave YouTube player JSON untouched so mid-playback never breaks.
                                         if (currentSendPrivacySignals) {
                                             view?.evaluateJavascript(
                                                 FingerprintScriptGenerator.generatePrivacySignalsScript(),
@@ -1668,7 +1664,7 @@ fun WebViewContainer(
                     }
 
                     val desiredUserAgent = when {
-                        isDesktopMode -> DESKTOP_USER_AGENT
+                        isDesktopMode -> buildDesktopUserAgent(defaultUserAgent)
                         !effectiveCustomUserAgent.isNullOrBlank() -> effectiveCustomUserAgent
                         activePreset.userAgent.isNotBlank() -> activePreset.userAgent
                         else -> defaultUserAgent

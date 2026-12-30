@@ -175,7 +175,11 @@ fun BrowserScreen(
                         onToggleLocalPlay = {
                             focusManager.clearFocus(force = true)
                             isLocalPlayMode = !isLocalPlayMode
-                        }
+                        },
+                        showTabSwitcher = !isTablet,
+                        showNavigationButtons = isTablet,
+                        onBack = { viewModel.goBack() },
+                        onForward = { viewModel.goForward() }
                     )
                 }
             },

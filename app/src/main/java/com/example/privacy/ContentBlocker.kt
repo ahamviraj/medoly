@@ -230,22 +230,9 @@ object ContentBlocker {
 
         val host = uri.host?.lowercase() ?: return false
 
-        // Ad-only segments inside a googlevideo media stream (they carry adformat).
-        // Must be checked before the generic googlevideo allow rule below.
-        if (YouTubeAdBlocker.isYouTubeAdMedia(uri)) {
-            recordBlockedItem(isTracker = false)
-            return true
-        }
-
-        // NEVER block regular googlevideo.com media streams
-        if (host.contains("googlevideo.com")) {
+        // NEVER block googlevideo.com or YouTube endpoints so video playback never cuts off mid-stream.
+        if (host.contains("googlevideo.com") || host.contains("youtube.com") || host.contains("youtube-nocookie.com")) {
             return false
-        }
-
-        // Check specialized YouTube ad endpoints
-        if (YouTubeAdBlocker.isYouTubeAdRequest(uri)) {
-            recordBlockedItem(isTracker = false)
-            return true
         }
         val pathAndQuery = (uri.path ?: "") + (uri.query?.let { "?$it" } ?: "")
 

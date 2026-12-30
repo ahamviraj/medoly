@@ -233,4 +233,42 @@ class MinimalTopBarRobolectricTest {
         composeTestRule.onNodeWithTag("rail_local_play").performClick()
         assertTrue(localSelected)
     }
+
+    @Test
+    fun `tablet top bar hides tab switcher and triggers back and forward`() {
+        var backClicked = false
+        var forwardClicked = false
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                MinimalTopBar(
+                    tabs = twoTabs,
+                    activeTabId = "tab-1",
+                    activeTab = ActiveTabState(
+                        id = "tab-1",
+                        profileId = "default",
+                        url = "https://www.youtube.com",
+                        canGoBack = true,
+                        canGoForward = true
+                    ),
+                    activeMediaTabId = null,
+                    onSelectTab = {},
+                    onNavigate = {},
+                    onReload = {},
+                    onStop = {},
+                    showTabSwitcher = false,
+                    showNavigationButtons = true,
+                    onBack = { backClicked = true },
+                    onForward = { forwardClicked = true }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("tab_switcher").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("nav_back").performClick()
+        composeTestRule.onNodeWithTag("nav_forward").performClick()
+        composeTestRule.onNodeWithContentDescription("Refresh").assertIsDisplayed()
+        assertTrue(backClicked)
+        assertTrue(forwardClicked)
+    }
 }
