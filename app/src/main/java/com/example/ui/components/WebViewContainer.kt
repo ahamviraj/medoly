@@ -50,6 +50,15 @@ import com.example.browser.HttpsMode
 private const val FALLBACK_DESKTOP_USER_AGENT =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
+private fun isGoogleAuthUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val host = try { Uri.parse(url).host?.lowercase() ?: "" } catch (e: Exception) { "" }
+    return host == "accounts.google.com" ||
+        host == "accounts.youtube.com" ||
+        host.endsWith(".accounts.google.com") ||
+        host == "gds.google.com"
+}
+
 private fun buildDesktopUserAgent(cleanMobileUa: String?): String {
     if (cleanMobileUa.isNullOrBlank()) return FALLBACK_DESKTOP_USER_AGENT
     return cleanMobileUa
@@ -1029,6 +1038,18 @@ fun WebViewContainer(
 
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                 super.onPageStarted(view, url, favicon)
+                                if (view != null && url != null) {
+                                    val targetUa = if (isGoogleAuthUrl(url)) {
+                                        defaultUserAgent
+                                    } else if (isDesktopMode) {
+                                        buildDesktopUserAgent(defaultUserAgent)
+                                    } else {
+                                        null
+                                    }
+                                    if (!targetUa.isNullOrBlank() && view.settings.userAgentString != targetUa) {
+                                        view.settings.userAgentString = targetUa
+                                    }
+                                }
                                 url?.let {
                                     viewModel.onPageStarted(tabId, it)
                                 }
@@ -1280,6 +1301,11 @@ fun WebViewContainer(
 
                             private fun handleUrlOverride(view: WebView?, url: String): Boolean {
                                 val sanitizedUrl = UrlSanitizer.sanitize(url, currentStripTrackingParams)
+                                if (view != null && isGoogleAuthUrl(sanitizedUrl) && !defaultUserAgent.isNullOrBlank()) {
+                                    if (view.settings.userAgentString != defaultUserAgent) {
+                                        view.settings.userAgentString = defaultUserAgent!!
+                                    }
+                                }
                                 // Route HTTP links through the ViewModel so Prefer HTTPS can
                                 // retry the original address when the upgrade is unavailable.
                                 if (sanitizedUrl.startsWith("http://", ignoreCase = true) && currentHttpsMode != HttpsMode.NORMAL) {
@@ -1664,6 +1690,7 @@ fun WebViewContainer(
                     }
 
                     val desiredUserAgent = when {
+                        isGoogleAuthUrl(webView.url) -> defaultUserAgent
                         isDesktopMode -> buildDesktopUserAgent(defaultUserAgent)
                         !effectiveCustomUserAgent.isNullOrBlank() -> effectiveCustomUserAgent
                         activePreset.userAgent.isNotBlank() -> activePreset.userAgent
